@@ -96,8 +96,8 @@ microphone:
     bits_per_sample: 16bit
     correct_dc_offset: true
 
-# Wake word runs on the device; after it, Assist (HA's preferred pipeline) gets the audio
-# and the spoken answer plays on the bathroom Sonos. The ring is green while listening and
+# Wake words run on the device and select the Home Assistant pipeline for each language.
+# The spoken answer plays on the bathroom Sonos. The ring is green while listening and
 # blue from the end of speech until the answer has played.
 # The answer's play_media call returns when the Sonos has said it; then the display listens
 # for follow_up_ms (follow_up_question_ms after a question) without the wake word, in the same conversation, at most 10 times per wake.
@@ -106,14 +106,18 @@ micro_wake_word:
   microphone: mic
   models:
     - model: alexa
+    - model: hey_jarvis
   on_wake_word_detected:
-    - lambda: id(follow_ups) = 0;
+    - lambda: |-
+        id(follow_ups) = 0;
+        id(active_wake_word) = wake_word;
     - voice_assistant.start:
         wake_word: !lambda return wake_word;
 
 voice_assistant:
   id: va
   microphone: mic
+  micro_wake_word: mww
   # The answer URL arrives as soon as HA starts streaming the spoken answer, or at its end.
   media_player: answer_player
   on_client_connected:
@@ -255,6 +259,8 @@ binary_sensor:
     name: Answer playing
 
 globals:
+  - id: active_wake_word
+    type: std::string
   - id: follow_ups
     type: int
     initial_value: "0"
@@ -352,6 +358,7 @@ script:
       - micro_wake_word.stop:
       - lambda: id(heard_speech) = false;
       - voice_assistant.start:
+          wake_word: !lambda return id(active_wake_word);
       - delay: !lambda "return id(answer_asks) ? ${follow_up_question_ms} : ${follow_up_ms};"
       - if:
           condition:

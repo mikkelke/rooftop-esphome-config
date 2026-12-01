@@ -170,11 +170,9 @@ media_player:
           id: answer_playing
           state: true
       - homeassistant.action:
-          action: media_player.play_media
+          action: sonos_assist.play_and_wait
           data:
-            entity_id: ${speaker}
-            media_content_type: music
-            announce: "true"
+            entity_id: media_player.bathroom_voice_replies
           data_template:
             media_content_id: "{{ url }}"
           variables:

@@ -8,7 +8,7 @@ esphome:
     name: mikkel.bedroom-display
     version: ${git_rev}
   includes:
-    - bedroom-display/mdi_glyph.h
+    - common/room-display-mdi-glyph.h
 
 packages:
   hardware: !include bedroom-display/hardware.yaml

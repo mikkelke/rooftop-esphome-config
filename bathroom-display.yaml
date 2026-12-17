@@ -3,10 +3,6 @@ substitutions:
   friendly_name: Bathroom display
   speaker: media_player.bathroom
   wake_ms: "30000"
-  # How long the display listens for a follow-up after the speaker has said the answer:
-  # longer when the answer ended with a question (the rule HA uses for continue_conversation).
-  follow_up_ms: "6000"
-  follow_up_question_ms: "10000"
   vol_step: "0.04"
   # AMOLED brightness of the night face, 0x00 to 0xFF.
   night_brightness: "0x10"
@@ -99,8 +95,7 @@ microphone:
 # Wake words run on the device and select the Home Assistant pipeline for each language.
 # The spoken answer plays on the bathroom Sonos. The ring is green while listening and
 # blue from the end of speech until the answer has played.
-# The answer's play_media call returns when the Sonos has said it; then the display listens
-# for follow_up_ms (follow_up_question_ms after a question) without the wake word, in the same conversation, at most 10 times per wake.
+# ESPHome resumes listening after playback only when Assist requests a follow-up.
 micro_wake_word:
   id: mww
   microphone: mic
@@ -108,9 +103,6 @@ micro_wake_word:
     - model: alexa
     - model: hey_jarvis
   on_wake_word_detected:
-    - lambda: |-
-        id(follow_ups) = 0;
-        id(active_wake_word) = wake_word;
     - voice_assistant.start:
         wake_word: !lambda return wake_word;
 
@@ -137,14 +129,8 @@ voice_assistant:
         id(awake_until) = millis() + ${wake_ms};
         lv_obj_set_style_arc_color(id(ring), lv_color_hex(0x22C55E), LV_PART_MAIN);
     - script.execute: pick_page
-  on_stt_vad_start:
-    - lambda: id(heard_speech) = true;
   on_stt_vad_end:
     - lambda: lv_obj_set_style_arc_color(id(ring), lv_color_hex(0x3B82F6), LV_PART_MAIN);
-  on_tts_start:
-    - lambda: |-
-        size_t end = x.find_last_not_of(" \t\r\n");
-        id(answer_asks) = end != std::string::npos && x[end] == '?';
   on_end:
     - if:
         condition:
@@ -178,6 +164,7 @@ media_player:
           variables:
             url: !lambda return x;
           on_error:
+            - voice_assistant.stop:
             - lambda: id(answer_player).finish();
             - binary_sensor.template.publish:
                 id: answer_playing
@@ -189,12 +176,6 @@ media_player:
                 id: answer_playing
                 state: false
             - lambda: lv_obj_set_style_arc_color(id(ring), lv_color_hex(0x1A1A1D), LV_PART_MAIN);
-            - if:
-                condition:
-                  lambda: return id(follow_ups) < 10;
-                then:
-                  - lambda: id(follow_ups) += 1;
-                  - script.execute: follow_up
 spi:
   id: display_qspi
   type: quad
@@ -257,17 +238,6 @@ binary_sensor:
     name: Answer playing
 
 globals:
-  - id: active_wake_word
-    type: std::string
-  - id: follow_ups
-    type: int
-    initial_value: "0"
-  - id: heard_speech
-    type: bool
-    initial_value: "false"
-  - id: answer_asks
-    type: bool
-    initial_value: "false"
   - id: awake_until
     type: uint32_t
     initial_value: "0"
@@ -347,26 +317,6 @@ font:
     glyphs: !include common/room-display-mdi-glyphs.yaml
 
 script:
-  - id: follow_up
-    mode: restart
-    then:
-      - wait_until:
-          not:
-            voice_assistant.is_running:
-      - micro_wake_word.stop:
-      - lambda: id(heard_speech) = false;
-      - voice_assistant.start:
-          wake_word: !lambda return id(active_wake_word);
-      - delay: !lambda "return id(answer_asks) ? ${follow_up_question_ms} : ${follow_up_ms};"
-      - if:
-          condition:
-            lambda: return !id(heard_speech);
-          then:
-            - voice_assistant.stop:
-            - wait_until:
-                not:
-                  voice_assistant.is_running:
-            - micro_wake_word.start:
   # The notice is dimmer than the daytime face and stays readable in sleep mode.
   - id: apply_brightness
     then:

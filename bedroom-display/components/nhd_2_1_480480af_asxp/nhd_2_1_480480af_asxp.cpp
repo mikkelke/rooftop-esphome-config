@@ -241,7 +241,6 @@ void Nhd21480480AfAsxp::common_setup_() {
   config.bounce_buffer_size_px = this->width_ * 30;
   config.dma_burst_size = 64;
   config.num_fbs = 1;
-  config.bits_per_pixel = 16;
   config.timings.h_res = this->width_;
   config.timings.v_res = this->height_;
   config.timings.hsync_pulse_width = this->hsync_pulse_width_;

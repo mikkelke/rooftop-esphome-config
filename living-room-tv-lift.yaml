@@ -55,12 +55,7 @@ ota:
 ############################################################
 esp32_ble_tracker:
   scan_parameters:
-    active: true
-    interval: 160ms
-    window: 160ms
-
-bluetooth_proxy:
-  active: false
+    continuous: false
 
 ble_client:
   - mac_address: $mount_mac
@@ -242,7 +237,6 @@ script:
       - lambda: |-
           id(read_ext) = -32768;
           id(read_rot) = -32768;
-      - esp32_ble_tracker.stop_scan
       - ble_client.connect: mount
       - wait_until:
           timeout: 5s
@@ -270,8 +264,6 @@ script:
           ESP_LOGI("BLE", "read_position: ext=%d rot=%d -> %s", id(ext_val), id(rot_val), pos);
           id(position_select).publish_state(pos);
       - ble_client.disconnect: mount
-      - esp32_ble_tracker.start_scan:
-          continuous: true
 
   # Unified motion planner with arbitration:
   # - Coalesces rapid commands: updates pending target instead of queuing
@@ -293,7 +285,6 @@ script:
           id(operation_status) = "pending";
           ESP_LOGI("BLE", "smart_goto: pending ext=%d rot=%d", int16_t(target_ext), int16_t(target_rot));
 
-      - esp32_ble_tracker.stop_scan
       - ble_client.connect: mount
 
       - wait_until:
@@ -306,13 +297,11 @@ script:
           condition:
             lambda: 'return !id(mount).is_ready();'
           then:
-            - logger.log: "BLE not ready (timeout) - aborting motion, restarting scan"
+            - logger.log: "BLE not ready (timeout) - aborting motion"
             - lambda: |-
                 id(operation_status) = "idle";
                 // leave ext_val/rot_val unchanged
             - ble_client.disconnect: mount
-            - esp32_ble_tracker.start_scan:
-                continuous: true
           else:
             # Connected OK
             - lambda: |-
@@ -521,5 +510,3 @@ script:
                 id(operation_status) = "idle";
 
             - ble_client.disconnect: mount
-            - esp32_ble_tracker.start_scan:
-                continuous: true

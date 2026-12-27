@@ -13,6 +13,7 @@ inline std::string mdi_glyph(const std::string &name) {
       {"mdi:battery-alert-variant-outline", "\U000F10CD"},
       {"mdi:battery-charging-low", "\U000F12A4"},
       {"mdi:battery-clock-outline", "\U000F19E6"},
+      {"mdi:battery-low", "\U000F12A1"},
       {"mdi:battery-sync-outline", "\U000F1835"},
       {"mdi:brightness-percent", "\U000F0CF2"},
       {"mdi:bug-outline", "\U000F0A30"},
